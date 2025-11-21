@@ -1,0 +1,435 @@
+//modelo productos
+
+package modelo;
+
+public class Producto {
+    int id;
+    String nombre;
+    String descripcion;
+    double precio;
+    String imagen;
+
+    public Producto() {}
+
+    public Producto(int id, String nombre, String descripcion, double precio, String imagen) {
+        this.id = id;
+        this.nombre = nombre;
+        this.descripcion = descripcion;
+        this.precio = precio;
+        this.imagen = imagen;
+    }
+
+    public int getId() { return id; }
+    public void setId(int id) { this.id = id; }
+
+    public String getNombre() { return nombre; }
+    public void setNombre(String nombre) { this.nombre = nombre; }
+
+    public String getDescripcion() { return descripcion; }
+    public void setDescripcion(String descripcion) { this.descripcion = descripcion; }
+
+    public double getPrecio() { return precio; }
+    public void setPrecio(double precio) { this.precio = precio; }
+
+    public String getImagen() { return imagen; }
+    public void setImagen(String imagen) { this.imagen = imagen; }
+}
+
+
+
+package modelo;
+
+import config.Conexion;
+import java.sql.*;
+import java.util.*;
+
+public class ProductoDAO {
+
+    Conexion cn = new Conexion();
+    Connection con;
+    PreparedStatement ps;
+    ResultSet rs;
+
+    public List<Producto> listar() {
+        List<Producto> lista = new ArrayList<>();
+        String sql = "SELECT * FROM productos";
+
+        try {
+            con = cn.getConexion();
+            ps = con.prepareStatement(sql);
+            rs = ps.executeQuery();
+
+            while (rs.next()) {
+                Producto p = new Producto();
+                p.setId(rs.getInt("id"));
+                p.setNombre(rs.getString("nombre"));
+                p.setDescripcion(rs.getString("descripcion"));
+                p.setPrecio(rs.getDouble("precio"));
+                p.setImagen(rs.getString("imagen"));
+                lista.add(p);
+            }
+
+        } catch (Exception e) {
+            System.out.println("Error al listar: " + e);
+        } finally {
+            try { if(rs!=null) rs.close(); } catch(Exception ex) {}
+            try { if(ps!=null) ps.close(); } catch(Exception ex) {}
+            try { if(con!=null) con.close(); } catch(Exception ex) {}
+        }
+        return lista;
+    }
+
+    public boolean agregar(Producto p) {
+        String sql = "INSERT INTO productos(nombre, descripcion, precio, imagen) VALUES (?,?,?,?)";
+        try {
+            con = cn.getConexion();
+            ps = con.prepareStatement(sql);
+            ps.setString(1, p.getNombre());
+            ps.setString(2, p.getDescripcion());
+            ps.setDouble(3, p.getPrecio());
+            ps.setString(4, p.getImagen());
+            ps.executeUpdate();
+            return true;
+
+        } catch (Exception e) {
+            System.out.println("Error al agregar: " + e);
+        } finally {
+            try { if(ps!=null) ps.close(); } catch(Exception ex) {}
+            try { if(con!=null) con.close(); } catch(Exception ex) {}
+        }
+        return false;
+    }
+
+    public Producto obtenerPorId(int id) {
+        Producto p = new Producto();
+        String sql = "SELECT * FROM productos WHERE id=?";
+
+        try {
+            con = cn.getConexion();
+            ps = con.prepareStatement(sql);
+            ps.setInt(1, id);
+            rs = ps.executeQuery();
+
+            if (rs.next()) {
+                p.setId(rs.getInt("id"));
+                p.setNombre(rs.getString("nombre"));
+                p.setDescripcion(rs.getString("descripcion"));
+                p.setPrecio(rs.getDouble("precio"));
+                p.setImagen(rs.getString("imagen"));
+            }
+
+        } catch (Exception e) {
+            System.out.println("Error obtener: " + e);
+        } finally {
+            try { if(rs!=null) rs.close(); } catch(Exception ex) {}
+            try { if(ps!=null) ps.close(); } catch(Exception ex) {}
+            try { if(con!=null) con.close(); } catch(Exception ex) {}
+        }
+        return p;
+    }
+
+    public boolean actualizar(Producto p) {
+        String sql = "UPDATE productos SET nombre=?, descripcion=?, precio=?, imagen=? WHERE id=?";
+        try {
+            con = cn.getConexion();
+            ps = con.prepareStatement(sql);
+            ps.setString(1, p.getNombre());
+            ps.setString(2, p.getDescripcion());
+            ps.setDouble(3, p.getPrecio());
+            ps.setString(4, p.getImagen());
+            ps.setInt(5, p.getId());
+            ps.executeUpdate();
+            return true;
+
+        } catch (Exception e) {
+            System.out.println("Error actualizando: " + e);
+        } finally {
+            try { if(ps!=null) ps.close(); } catch(Exception ex) {}
+            try { if(con!=null) con.close(); } catch(Exception ex) {}
+        }
+        return false;
+    }
+
+    public void eliminar(int id) {
+        String sql = "DELETE FROM productos WHERE id=?";
+        try {
+            con = cn.getConexion();
+            ps = con.prepareStatement(sql);
+            ps.setInt(1, id);
+            ps.executeUpdate();
+
+        } catch (Exception e) {
+            System.out.println("Error eliminando: " + e);
+        } finally {
+            try { if(ps!=null) ps.close(); } catch(Exception ex) {}
+            try { if(con!=null) con.close(); } catch(Exception ex) {}
+        }
+    }
+}
+
+package controlador;
+
+import java.io.IOException;
+import javax.servlet.*;
+import javax.servlet.http.*;
+import modelo.*;
+import java.util.List;
+
+public class ProductoController extends HttpServlet {
+
+    ProductoDAO dao = new ProductoDAO();
+
+    @Override
+    protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
+        String accion = req.getParameter("accion");
+        if (accion == null) accion = "listar";
+
+        switch (accion) {
+            case "listar":
+                List<Producto> lista = dao.listar();
+                req.setAttribute("productos", lista);
+                req.getRequestDispatcher("index.jsp").forward(req, resp);
+                break;
+
+            case "editar":
+                int idEditar = Integer.parseInt(req.getParameter("id"));
+                req.setAttribute("producto", dao.obtenerPorId(idEditar));
+                req.getRequestDispatcher("editar.jsp").forward(req, resp);
+                break;
+
+            case "eliminar":
+                int idEliminar = Integer.parseInt(req.getParameter("id"));
+                dao.eliminar(idEliminar);
+                resp.sendRedirect("ProductoController?accion=listar");
+                break;
+
+            default:
+                resp.sendRedirect("ProductoController?accion=listar");
+                break;
+        }
+    }
+
+    @Override
+    protected void doPost(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
+        String accion = req.getParameter("accion");
+
+        if ("agregar".equals(accion)) {
+            Producto p = new Producto();
+            p.setNombre(req.getParameter("nombre"));
+            p.setDescripcion(req.getParameter("descripcion"));
+            try { p.setPrecio(Double.parseDouble(req.getParameter("precio"))); } catch(Exception ex){ p.setPrecio(0); }
+            p.setImagen(req.getParameter("imagen"));
+            dao.agregar(p);
+            resp.sendRedirect("ProductoController?accion=listar");
+
+        } else if ("actualizar".equals(accion)) {
+            Producto p = new Producto();
+            try { p.setId(Integer.parseInt(req.getParameter("id"))); } catch(Exception ex){ p.setId(0); }
+            p.setNombre(req.getParameter("nombre"));
+            p.setDescripcion(req.getParameter("descripcion"));
+            try { p.setPrecio(Double.parseDouble(req.getParameter("precio"))); } catch(Exception ex){ p.setPrecio(0); }
+            p.setImagen(req.getParameter("imagen"));
+            dao.actualizar(p);
+            resp.sendRedirect("ProductoController?accion=listar");
+        }
+    }
+}
+
+
+//web ind
+<%@ page contentType="text/html;charset=UTF-8" language="java" %>
+<%@ page import="java.util.*, modelo.Producto, modelo.ProductoDAO" %>
+<%
+    ProductoDAO dao = new ProductoDAO();
+    List<Producto> lista = (List<Producto>) request.getAttribute("productos");
+    if (lista == null) {
+        lista = dao.listar();
+    }
+%>
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Tienda de Ropa</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+<style>
+    body { background: #f7f7f7; font-family: Arial, sans-serif; }
+    .navbar { background: #222; }
+    .navbar-brand, .nav-link { color: white !important; }
+    .hero { background: linear-gradient(90deg,#0b2545,#1b3b6b); color: white; padding: 40px; text-align: center; }
+    .card { border-radius: 15px; overflow: hidden; transition: 0.3s; background: white; box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+    .card:hover { transform: scale(1.03); box-shadow: 0 8px 20px rgba(0,0,0,0.2); }
+    .card img { width:100%; height:260px; object-fit:cover; }
+    footer { background:#222; color:white; padding:20px; margin-top:40px; text-align:center; }
+</style>
+</head>
+<body>
+
+<nav class="navbar navbar-expand-lg">
+  <div class="container">
+    <a class="navbar-brand" href="ProductoController?accion=listar">Tienda de Ropa</a>
+    <div>
+      <a class="nav-link" href="crear.jsp">Agregar Producto</a>
+      <a class="nav-link" href="ProductoController?accion=listar">Inicio</a>
+    </div>
+  </div>
+</nav>
+
+<div class="hero">
+    <h1>Bienvenido a la Tienda de Ropa</h1>
+    <p>Explora nuestra colección de ropa moderna y elegante.</p>
+</div>
+
+<div class="container mt-4">
+    <div class="row g-4">
+        <% for (Producto p : lista) { %>
+        <div class="col-md-4">
+            <div class="card">
+                <img src="<%= p.getImagen()!=null && !p.getImagen().isEmpty() ? p.getImagen() : request.getContextPath()+\"/assets/img/sample_producto.png\" %>" alt="Producto">
+                <div class="p-3">
+                    <h5><%= p.getNombre() %></h5>
+                    <p class="text-muted"><%= p.getDescripcion() %></p>
+                    <h5 class="text-success fw-bold">₡<%= p.getPrecio() %></h5>
+                    <div class="d-flex justify-content-between mt-3">
+                        <a href="ProductoController?accion=editar&id=<%= p.getId() %>" class="btn btn-warning btn-sm">Editar</a>
+                        <a href="ProductoController?accion=eliminar&id=<%= p.getId() %>" class="btn btn-danger btn-sm" onclick="return confirm('¿Eliminar este producto?');">Eliminar</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <% } %>
+    </div>
+</div>
+
+<footer>
+    Tienda de Ropa © 2025 - Todos los derechos reservados
+</footer>
+
+</body>
+</html>
+
+
+//crear
+
+<%@page contentType="text/html" pageEncoding="UTF-8"%>
+<!DOCTYPE html>
+<html>
+<head>
+<title>Agregar Producto</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="p-4">
+<div class="container" style="max-width:700px;">
+<h2>Agregar Producto</h2>
+
+<form action="ProductoController" method="post">
+    <input type="hidden" name="accion" value="agregar">
+
+    <div class="mb-3">
+    <label>Nombre:</label>
+    <input type="text" name="nombre" class="form-control" required>
+    </div>
+
+    <div class="mb-3">
+    <label>Descripción:</label>
+    <textarea name="descripcion" class="form-control" required></textarea>
+    </div>
+
+    <div class="mb-3">
+    <label>Precio:</label>
+    <input type="number" step="0.01" name="precio" class="form-control" required>
+    </div>
+
+    <div class="mb-3">
+    <label>URL Imagen (o deja vacío para imagen por defecto):</label>
+    <input type="text" name="imagen" class="form-control">
+    </div>
+
+    <button class="btn btn-success">Guardar</button>
+    <a href="ProductoController?accion=listar" class="btn btn-secondary">Volver</a>
+</form>
+</div>
+</body>
+</html>
+
+
+//editar
+
+<%@page contentType="text/html" pageEncoding="UTF-8"%>
+<%
+    modelo.Producto p = (modelo.Producto) request.getAttribute("producto");
+    if (p==null) p = new modelo.Producto();
+%>
+<!DOCTYPE html>
+<html>
+<head>
+<title>Editar Producto</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="p-4">
+<div class="container" style="max-width:700px;">
+<h2>Editar Producto</h2>
+
+<form action="ProductoController" method="post">
+    <input type="hidden" name="accion" value="actualizar">
+    <input type="hidden" name="id" value="<%= p.getId() %>">
+
+    <div class="mb-3">
+    <label>Nombre:</label>
+    <input type="text" name="nombre" value="<%= p.getNombre() %>" class="form-control" required>
+    </div>
+
+    <div class="mb-3">
+    <label>Descripción:</label>
+    <textarea name="descripcion" class="form-control" required><%= p.getDescripcion() %></textarea>
+    </div>
+
+    <div class="mb-3">
+    <label>Precio:</label>
+    <input type="number" step="0.01" name="precio" value="<%= p.getPrecio() %>" class="form-control" required>
+    </div>
+
+    <div class="mb-3">
+    <label>URL Imagen (o deja vacío para imagen por defecto):</label>
+    <input type="text" name="imagen" value="<%= p.getImagen() %>" class="form-control">
+    </div>
+
+    <button class="btn btn-primary">Actualizar</button>
+    <a href="ProductoController?accion=listar" class="btn btn-secondary">Volver</a>
+</form>
+</div>
+</body>
+</html>
+
+
+
+// eliminar
+
+<a href="ProductoController?accion=eliminar&id=${p.id}" 
+   class="btn btn-danger btn-sm"
+   onclick="return confirm('¿Seguro que deseas eliminar este producto?');">
+    Eliminar
+</a>
+
+
+
+//web xml
+
+<?xml version="1.0" encoding="UTF-8"?>
+<web-app xmlns="http://xmlns.jcp.org/xml/ns/javaee" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://xmlns.jcp.org/xml/ns/javaee http://xmlns.jcp.org/xml/ns/javaee/web-app_3_1.xsd"
+    version="3.1">
+    <servlet>
+        <servlet-name>ProductoController</servlet-name>
+        <servlet-class>controlador.ProductoController</servlet-class>
+    </servlet>
+
+    <servlet-mapping>
+        <servlet-name>ProductoController</servlet-name>
+        <url-pattern>/ProductoController</url-pattern>
+    </servlet-mapping>
+
+    <welcome-file-list>
+        <welcome-file>ProductoController?accion=listar</welcome-file>
+    </welcome-file-list>
+</web-app>
